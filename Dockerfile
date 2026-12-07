@@ -1,5 +1,5 @@
 # Start with alpine for musl compile
-FROM alpine:3.24 AS builder
+FROM alpine:3.25 AS builder
 
 ARG OPENGFX_VERSION=7.1
 
