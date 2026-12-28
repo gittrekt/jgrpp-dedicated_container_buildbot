@@ -212,9 +212,9 @@ jobs:
           echo "Check the Podman openttd-jgrpp.container or docker-compose.yml for example on running  " >> README.md
           echo "" >> README.md
           echo "<details>" >> README.md
-          echo "<summary>OpenTTD-patches README</summary>" >> README.md
+          echo "<summary>OpenTTD-patches changelog</summary>" >> README.md
           echo "" >> README.md
-          echo "$(cat OpenTTD-patches/README.md)" >> README.md
+          cat OpenTTD-patches/jgrpp-changelog.md >> README.md
           echo "</details>" >> README.md
           git config user.name github-actions
           git config user.email github-actions@github.com
