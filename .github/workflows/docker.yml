@@ -25,13 +25,47 @@ jobs:
 
       - name: get versions
         id: get_latest
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+
           LOCAL_VERSION=$(/usr/bin/git describe --tags --abbrev=0)
-          LATEST=$(curl -s -H 'Accept: application/vnd.github.v3+json' https://api.github.com/repos/JGRennison/OpenTTD-patches/releases | jq -cMr '([.[]|select(all(.tag_name; contains("beta")|not))])|.[:1]|.[].tag_name')
-          echo "local_version=${LOCAL_VERSION#jgrpp-}" >> $GITHUB_OUTPUT
-          echo "latest=${LATEST}" >> $GITHUB_OUTPUT
-          echo "latest_short=${LATEST#jgrpp-}" >> $GITHUB_OUTPUT
-          echo "latest_gfx=$(curl -s -H 'Accept: application/vnd.github.v3+json' https://api.github.com/repos/OpenTTD/OpenGFX/releases | jq -cMr '([.[]|select(all(.tag_name; contains("beta")|not))])|.[:1]|.[].tag_name')" >> $GITHUB_OUTPUT
+          response_file=$(mktemp)
+          trap 'rm -f "$response_file"' EXIT
+
+          release_tag() {
+            local name="$1"
+            local url="$2"
+
+            if ! curl --silent --show-error --fail-with-body \
+              --retry 3 --retry-all-errors --retry-delay 2 \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              "$url" --output "$response_file"; then
+              echo "Failed to fetch ${name} releases; response was:" >&2
+              cat "$response_file" >&2
+              return 1
+            fi
+
+            if ! jq -e 'type == "array"' "$response_file" >/dev/null; then
+              echo "Unexpected ${name} releases response; expected a JSON array:" >&2
+              cat "$response_file" >&2
+              return 1
+            fi
+
+            jq -er '[.[] | .tag_name? | select(type == "string" and (contains("beta") | not))] | first // error("no non-beta release found")' "$response_file"
+          }
+
+          LATEST=$(release_tag "OpenTTD-patches" \
+            "https://api.github.com/repos/JGRennison/OpenTTD-patches/releases")
+          LATEST_GFX=$(release_tag "OpenGFX" \
+            "https://api.github.com/repos/OpenTTD/OpenGFX/releases")
+
+          echo "local_version=${LOCAL_VERSION#jgrpp-}" >> "$GITHUB_OUTPUT"
+          echo "latest=${LATEST}" >> "$GITHUB_OUTPUT"
+          echo "latest_short=${LATEST#jgrpp-}" >> "$GITHUB_OUTPUT"
+          echo "latest_gfx=${LATEST_GFX}" >> "$GITHUB_OUTPUT"
 
     outputs:
       local_version: ${{ steps.get_latest.outputs.local_version }}
